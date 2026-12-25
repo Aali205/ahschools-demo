@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#13203b">
+<title>نسخة عرض، مدرسة الخطوات الذهبية</title>
+<link rel="icon" href="/ahschools-demo/img/mark.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:Alexandria;font-weight:400;font-display:swap;src:url(/ahschools-demo/fonts/alexandria-arabic-400-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E}
+@font-face{font-family:Alexandria;font-weight:700;font-display:swap;src:url(/ahschools-demo/fonts/alexandria-arabic-700-normal.woff2) format("woff2");unicode-range:U+0600-06FF,U+200C-200E}
+@font-face{font-family:Alexandria;font-weight:700;font-display:swap;src:url(/ahschools-demo/fonts/alexandria-latin-700-normal.woff2) format("woff2");unicode-range:U+0000-00FF}
+*{box-sizing:border-box}
+body{margin:0;background:#faf5e8;color:#13203b;font:400 16px/1.7 Alexandria,"Segoe UI",Tahoma,sans-serif}
+a{color:inherit;text-decoration:none}
+a:focus-visible{outline:3px solid #2b5688;outline-offset:3px}
+header{background:#13203b;color:#fff;padding:40px max(24px,calc(50vw - 540px)) 0;overflow:hidden}
+.who{display:flex;align-items:center;gap:20px}
+.who img{width:92px;height:auto}
+h1{font-size:clamp(1.5rem,4vw,2.3rem);line-height:1.35;margin:0}
+.who p{margin:6px 0 0;color:#cfd6e6;max-width:56ch}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);align-items:end;height:104px;margin:28px calc(-1*max(24px,calc(50vw - 540px))) 0}
+.steps i{height:calc(25%*var(--n));background:var(--c);transform-origin:bottom;animation:rise .8s cubic-bezier(.22,1,.36,1) both}
+@keyframes rise{from{transform:scaleY(0)}}
+main{padding:36px max(24px,calc(50vw - 540px)) 56px}
+h2{font-size:1.3rem;margin:0}
+h2+p{margin:4px 0 16px;color:#5d6377}
+section+section{margin-top:40px}
+.owner{display:flex;align-items:center;justify-content:space-between;gap:20px;background:#e3a624;border-radius:16px;padding:22px 24px;margin-bottom:12px;transition:background .15s}
+.owner:hover{background:#ecb843}
+.owner b{font-size:1.25rem;display:block}
+.owner span:last-child{flex:none;background:#13203b;color:#fff;border-radius:10px;padding:10px 20px;font-weight:700}
+.roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));border-top:1px solid #e6dabb}
+.roles a{padding:14px 12px;border-bottom:1px solid #e6dabb;transition:background .15s}
+.roles a:hover{background:#fbedc8}
+.roles b{display:block}
+small{font-size:14px;color:#5d6377}
+.owner small{color:#13203b}
+footer{padding:20px max(24px,calc(50vw - 540px)) 32px;color:#5d6377;font-size:14px}
+@media(max-width:560px){.who img{width:68px}.owner{flex-direction:column;align-items:stretch;text-align:center}.steps{height:64px}}
+@media(prefers-reduced-motion:reduce){.steps i{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="who"><img src="/ahschools-demo/img/logo-360.png" alt="شعار مدرسة الخطوات الذهبية"><div><h1>جرّب نظام المدرسة</h1><p>اختر أي شخص لتدخل مباشرة وترى ما يراه. هذه نسخة عرض: الأسماء والأرقام وهمية، ولا يُحفظ أي تغيير.</p></div></div>
+  <div class="steps" aria-hidden="true"><i style="--n:1;--c:#f8e3ab"></i><i style="--n:2;--c:#f3cf78"></i><i style="--n:3;--c:#ecb843"></i><i style="--n:4;--c:#e3a624"></i></div>
+</header>
+<main>
+  <section>
+    <h2>نظام الموظفين</h2><p>يعمل على كمبيوترات المدرسة. الأفضل فتحه من كمبيوتر.</p>
+    <a class="owner" href="/ahschools-demo/portal/?as=owner"><span><b>المالك</b><small>يرى كل شيء، ويقرر الصلاحيات والحسومات، ويقفل النظام عند الطوارئ</small></span><span>دخول</span></a>
+    <div class="roles">
+      <a href="/ahschools-demo/portal/?as=admin"><b>الأدمن</b><small>الحسابات والإعدادات واستيراد البيانات</small></a>
+      <a href="/ahschools-demo/portal/?as=director"><b>مدير المدرسة</b><small>متابعة الأقسام والتعاميم والوثائق</small></a>
+      <a href="/ahschools-demo/portal/?as=head"><b>مدير قسم</b><small>طلاب قسمه وعلاماته وحضوره فقط</small></a>
+      <a href="/ahschools-demo/portal/?as=registrar"><b>أمين السر</b><small>التسجيل وملفات الطلاب والوثائق</small></a>
+      <a href="/ahschools-demo/portal/?as=accountant"><b>المحاسب</b><small>الأقساط والإيصالات والحوالات</small></a>
+      <a href="/ahschools-demo/portal/?as=teacher"><b>المعلم</b><small>حضور شُعبه وعلاماتها ووظائفها</small></a>
+      <a href="/ahschools-demo/portal/?as=counselor"><b>المرشد</b><small>حالات الإرشاد السرية</small></a>
+      <a href="/ahschools-demo/portal/?as=nurse"><b>الممرضة</b><small>زيارات العيادة والملاحظات الصحية</small></a>
+      <a href="/ahschools-demo/portal/?as=transport"><b>مسؤول النقل</b><small>الخطوط وطلبات الباص والباصات الآن</small></a>
+      <a href="/ahschools-demo/portal/?as=canteen"><b>المقصف</b><small>البيع من رصيد الطالب وقائمة الأصناف</small></a>
+      <a href="/ahschools-demo/portal/?as=gate"><b>البوابة</b><small>تسليم الطلاب برمز الاستلام</small></a>
+    </div>
+  </section>
+  <section>
+    <h2>تطبيق الجوال</h2><p>للأهالي والطلاب ومشرف الباص. الأفضل فتحه من الجوال.</p>
+    <div class="roles">
+      <a href="/ahschools-demo/app/?as=parent"><b>ولي الأمر</b><small>علامات الأولاد وحضورهم وأقساطهم والباص</small></a>
+      <a href="/ahschools-demo/app/?as=student"><b>الطالب</b><small>وظائفه وعلاماته وبرنامجه</small></a>
+      <a href="/ahschools-demo/app/?as=supervisor"><b>مشرف الباص</b><small>رحلة الباص وصعود الطلاب ونزولهم</small></a>
+    </div>
+  </section>
+</main>
+<footer>AHSCHOOLS</footer>
+</body>
+</html>

@@ -1,0 +1,9 @@
+/* The demo line above every screen, and no password boxes: nobody should type a real one here. */
+.demo-bar { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding: 7px 14px; background: #13203b; color: #fff; font: 500 13px/1.6 "Alexandria", "Segoe UI", Tahoma, sans-serif; text-align: center; }
+.demo-bar a { color: #f3cf78; font-weight: 700; }
+.demo-note { position: fixed; inset-inline: 0; bottom: 24px; margin: auto; width: fit-content; max-width: calc(100% - 32px); padding: 12px 18px; border-radius: 12px; background: #13203b; color: #fff; font: 500 14px/1.6 "Alexandria", "Segoe UI", Tahoma, sans-serif; z-index: 99; }
+.login form > :not(h2):not(p[role]), main.login form { display: none !important; }
+.demo-bar em { font-style: normal; }
+@media (max-width: 560px) { .demo-bar em { display: none; } }
+/* A printed certificate must say it is a sample too. */
+@media print { .demo-note, .demo-bar a { display: none; } .demo-bar { background: none; color: #000; border-bottom: 1px solid #000; } .demo-bar em { display: inline; } }
