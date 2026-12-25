@@ -5,5 +5,7 @@
 .login form > :not(h2):not(p[role]), main.login form { display: none !important; }
 .demo-bar em { font-style: normal; }
 @media (max-width: 560px) { .demo-bar em { display: none; } }
+/* On a computer the app sits in a phone frame: keep the line clear of it. */
+@media (min-width: 600px) { body:has(> .demo-bar--app) { padding-top: 0; } .demo-bar--app { margin-bottom: 26px; } .demo-bar--app ~ #app { height: calc(100dvh - 88px); } }
 /* A printed certificate must say it is a sample too. */
 @media print { .demo-note, .demo-bar a { display: none; } .demo-bar { background: none; color: #000; border-bottom: 1px solid #000; } .demo-bar em { display: inline; } }

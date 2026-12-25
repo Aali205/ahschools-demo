@@ -105,7 +105,7 @@
 
   /* The line that says what this is */
   addEventListener('DOMContentLoaded', () => {
-    const b = document.createElement('div'); b.className = 'demo-bar'; document.body.prepend(b);
+    const b = document.createElement('div'); b.className = APP ? 'demo-bar demo-bar--app' : 'demo-bar'; document.body.prepend(b);
     const draw = () => { b.innerHTML = ar() ? `<span>نسخة عرض<em>: الأسماء والأرقام وهمية</em>، ولا يُحفظ شيء</span><a href="${BASE}/">تغيير الصفة</a>` : `<span>Demo<em>: names and figures are made up</em>, nothing is saved</span><a href="${BASE}/">Change role</a>`; };
     draw(); new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
     if (!APP) start.then(s => new MutationObserver(() => { const i = document.querySelector('.scan [data-code]'); if (i && !i.value && !i.dataset.demo && s.codes[0]) { i.dataset.demo = 1; i.value = s.codes[0]; } }).observe(document.getElementById('app'), { childList: true, subtree: true }));
