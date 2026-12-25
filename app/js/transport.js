@@ -16,7 +16,7 @@ export async function transport(root, id) {
     const [k, en, ar] = STATUS[sub.status];
     root.innerHTML = `<div class="screen">${head}
       <div class="card navy"><div class="row"><span class="ico gold">${ic('bus')}</span><div class="grow"><b style="font-size:18px">${tt(`Bus ${sub.bus_no}`, `الباص رقم ${sub.bus_no}`)} · ${esc(pick(sub, 'route'))}</b><div class="muted small">${esc(pick(sub, 'stop'))} · ${esc(pick(sub, 'area'))}</div></div></div>
-        <div class="row" style="margin-top:14px;justify-content:space-between"><span class="pill ${k}">${tt(en, ar)}</span>${sub.pickup_time ? `<span style="color:var(--gold);font-weight:700">${tt('Pickup', 'الصعود')} <span dir="ltr">${esc(sub.pickup_time)}</span></span>` : ''}</div></div>
+        <div class="row" style="margin-top:14px;justify-content:space-between"><span class="pill ${k}">${tt(en, ar)}</span>${sub.pickup_time ? `<span style="color:var(--gold-lit);font-weight:700">${tt('Pickup', 'الصعود')} <span dir="ltr">${esc(sub.pickup_time)}</span></span>` : ''}</div></div>
       <div class="list" style="margin-top:12px">
         <div class="item"><span class="ico sm">${ic('card')}</span><div class="grow"><b>${tt(...PLANS.find(p => p[0] === sub.plan).slice(1))}</b><small>${tt('Subscription', 'الاشتراك')}</small></div><b class="num">${money(sub.price, d.currency)}</b></div>
         <div class="item"><span class="ico sm">${ic('calendar')}</span><div class="grow"><b>${date(sub.requested_at, { day: 'numeric', month: 'long' })}</b><small>${tt('Requested', 'تاريخ الطلب')}</small></div></div>

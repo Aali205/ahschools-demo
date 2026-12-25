@@ -84,6 +84,7 @@
       return no('demo');
     }
     const d = await read(ix, p, q);
+    if (d === undefined && p.startsWith('/lookup/')) return no('forbidden', 403); // this person may not have that list
     if (d === undefined) { window.__missed.push(keyOf(p, q)); console.warn('demo: no recorded answer for', p + u.search); return no('demo', 404); }
     if (view && (p === '/auth/me' || p === '/meta') && d.user) d.user.viewer = { id: me.id, name: me.name };
     return answer(d);

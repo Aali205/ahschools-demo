@@ -5,6 +5,7 @@ import { sep,
   can, isOwner, nm, roleName, stageName,
 } from './core.js';
 import { steps, ask, viewAs, access } from './owner.js';
+import { readXlsx } from './xlsx.js';
 import { clinic, counsel, gate, buses } from './care.js';
 
 const $ = (root, s) => root.querySelector(s);
@@ -34,7 +35,8 @@ export const isFamily = (r = state.user.role) => r === 'parent' || r === 'studen
 export async function home(root, ...a) {
   const tool = { nurse: clinic, counselor: counsel, canteen: canteenPos, gate, transport: buses }[state.user.role];
   const need = { nurse: 'clinic.view', counselor: 'counsel.view', canteen: 'canteen.sell', gate: 'pickup.scan', transport: 'transport.view' }[state.user.role];
-  if (tool && can(need)) return tool(root, ...a);
+  const part = { nurse: 'clinic', counselor: 'counsel', canteen: 'canteen', gate: 'pickup', transport: 'bus' }[state.user.role];
+  if (tool && can(need) && state.settings.modules?.[part] !== false) return tool(root, ...a);
   if (tool) return access(root);
   const d = await api('/overview');
   if (d.role === 'teacher') return teacherOverview(root, d);
@@ -47,10 +49,10 @@ const longDay = () => fmtDate(today(), { weekday: 'long', day: 'numeric', month:
 
 function officeHome(root, d) {
   const k = d.kpis, f = d.fees, role = state.user.role;
-  const waits = [['marks-approval', d.drafts?.length, tt('marks to approve', 'علامات بانتظار الاعتماد')], ['applications', k.newApplications, tt('admission applications', 'طلبات تسجيل')], ['documents', k.pendingDocuments, tt('document requests', 'طلبات وثائق')], ['transport', k.pendingTransport, tt('bus registrations', 'طلبات باص')], ['payments-check', k.pendingPayments, tt('transfers to check', 'حوالات للتحقق')], ['attendance', d.schoolDay ? d.unmarked?.length : null, tt('classes without attendance today', 'شعب بلا حضور اليوم')], ['users', d.neverIn?.length, tt('staff who never signed in', 'موظفون لم يدخلوا بعد')]].filter(x => x[1] != null);
+  const waits = [['marks-approval', d.drafts?.length, tt('marks to approve', 'علامات بانتظار الاعتماد')], ['applications', k.newApplications, tt('admission applications', 'طلبات تسجيل')], ['documents', k.pendingDocuments, tt('document requests', 'طلبات وثائق')], ['transport', state.settings.modules?.bus === false ? null : k.pendingTransport, tt('bus registrations', 'طلبات باص')], ['payments-check', k.pendingPayments, tt('transfers to check', 'حوالات للتحقق')], ['attendance', d.schoolDay ? d.unmarked?.length : null, tt('classes without attendance today', 'شعب بلا حضور اليوم')], ['users', d.neverIn?.length, tt('staff who never signed in', 'موظفون لم يدخلوا بعد')]].filter(x => x[1] != null);
   const byStage = d.perGrade && state.meta.stages.map(st => { const g = d.perGrade.filter(x => x.stage === st); return g.length && { stage: st, students: g.reduce((a, x) => a + x.n, 0), capacity: g.reduce((a, x) => a + (x.capacity || 0), 0), href: can('classes.view') ? '#/classes' : '', rows: g.length > 1 || d.perGrade.length > 4 ? null : null, grades: g }; }).filter(Boolean);
   const one = byStage?.length === 1 && byStage[0].grades;
-  const sub = role === 'head' ? `${tt('Section', 'قسم')} ${(state.user.stages || []).map(stageName).join(sep())}${sep()}${longDay()}` : `${esc(pick(state.settings.school, 'name'))}${sep()}${longDay()}`;
+  const sub = state.user.stages?.length ? `${tt('Section', 'قسم')} ${(state.user.stages || []).map(stageName).join(sep())}${sep()}${longDay()}` : `${esc(pick(state.settings.school, 'name'))}${sep()}${longDay()}`;
   const max = f ? Math.max(1, ...d.monthly.map(m => m.total)) : 1;
   const card = (title, body, link = '') => `<section class="sec"><header><h2>${title}</h2>${link}</header><div class="card card__b" style="padding-block:6px">${body}</div></section>`;
   const att = d.todayAtt?.n ? card(`${tt('Attendance', 'الحضور')}${sep()}${fmtDate(d.lastDay, { weekday: 'long', day: 'numeric', month: 'long' })}`, `<dl class="facts four" style="padding:10px 0">${['present', 'late', 'absent', 'excused'].map(x => `<div><dt>${t(x)}</dt><dd style="font-size:1.4rem">${d.todayAtt[x]}</dd></div>`).join('')}</dl><div class="chart-box" style="height:170px"><canvas id="c-att"></canvas></div>${d.absentees.length ? `<div class="list">${d.absentees.slice(0, 6).map(a => `<div><div class="grow"><b>${esc(nm(a))}</b> <small>${esc(pick(a, 'label') || '')}</small></div><a href="tel:${esc(String(a.guardian_phone || '').replace(/\s/g, ''))}" dir="ltr"><small>${esc(a.guardian_phone || '')}</small></a></div>`).join('')}</div>` : ''}`) : '';
@@ -72,7 +74,7 @@ function officeHome(root, d) {
     </div></div>`;
   bindDrafts(root);
   const c = root.querySelector('#c-att');
-  if (c) chart(c, { type: 'line', data: { labels: d.trend.map(x => fmtDate(x.date, { day: 'numeric', month: 'short' })), datasets: [{ data: d.trend.map(x => x.rate), borderColor: '#e3a624', borderWidth: 2.5, tension: 0.3, pointRadius: 0, pointHitRadius: 14 }] }, options: { maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => x.raw + '%' } } }, scales: { y: { suggestedMin: 85, max: 100, ticks: { callback: v => v + '%', maxTicksLimit: 4 } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 6 } } } } });
+  if (c) chart(c, { type: 'line', data: { labels: d.trend.map(x => fmtDate(x.date, { day: 'numeric', month: 'short' })), datasets: [{ data: d.trend.map(x => x.rate), borderColor: getComputedStyle(document.documentElement).getPropertyValue('--gold-500').trim(), borderWidth: 2.5, tension: 0.3, pointRadius: 0, pointHitRadius: 14 }] }, options: { maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: x => x.raw + '%' } } }, scales: { y: { suggestedMin: 85, max: 100, ticks: { callback: v => v + '%', maxTicksLimit: 4 } }, x: { grid: { display: false }, ticks: { maxTicksLimit: 6 } } } } });
 }
 
 /* Marks entered by teachers and not yet shown to families. */
@@ -98,9 +100,9 @@ const VERB = {
   application_received: ['New application', 'طلب تسجيل جديد'], enrolled: ['Enrolled a student', 'سجّل طالباً'], bulk_invoices: ['Issued invoices', 'أصدر فواتير'], approval_requested: ['Asked the owner', 'رفع طلباً إلى المالك'], approval_granted: ['Approved', 'وافق على'], approval_declined: ['Declined', 'رفض'], approval_direct: ["Owner's decision", 'قرار المالك'],
   canteen_sale: ['Canteen sale', 'بيع من المقصف'], case_opened: ['Opened a counselling case', 'فتح ملف إرشاد'], case_note: ['Added a counselling note', 'أضاف ملاحظة إرشاد'], case_updated: ['Updated a counselling case', 'حدّث ملف إرشاد'], case_closed: ['Closed a counselling case', 'أغلق ملف إرشاد'], case_open: ['Reopened a counselling case', 'أعاد فتح ملف إرشاد'], viewed_case: ['Opened a counselling file', 'اطّلع على ملف إرشاد'],
   clinic_visit: ['Recorded a clinic visit', 'سجّل زيارة عيادة'], health_notes: ['Changed health notes', 'عدّل الملاحظات الصحية'], viewed_health: ['Opened a health file', 'اطّلع على ملف صحي'], viewed: ["Opened a student's file", 'اطّلع على ملف طالب'], viewed_report: ['Opened a report card', 'اطّلع على جلاء'], viewed_proof: ['Opened a payment proof', 'اطّلع على إثبات دفع'],
-  document_requested: ['Requested a document', 'طلب وثيقة'], document_approved: ['Approved a document', 'اعتمد وثيقة'], document_rejected: ['Declined a document', 'رفض وثيقة'], document_revoked: ['Withdrew a document', 'سحب وثيقة'], exported: ['Exported a list', 'صدّر قائمة'], password_reset: ['Reset a password', 'أعاد تعيين كلمة مرور'],
+  document_requested: ['Requested a document', 'طلب وثيقة'], document_approved: ['Approved a document request', 'وافق على طلب وثيقة'], document_issued: ['Stamped and sent a document', 'ختم وثيقة وأرسلها'], document_rejected: ['Declined a document', 'رفض وثيقة'], document_revoked: ['Withdrew a document', 'سحب وثيقة'], exported: ['Exported a list', 'صدّر قائمة'], password_reset: ['Reset a password', 'أعاد تعيين كلمة مرور'],
   payment_submitted: ['Sent a transfer', 'أرسل حوالة'], payment_confirmed: ['Confirmed a transfer', 'أكّد حوالة'], payment_rejected: ['Rejected a transfer', 'رفض حوالة'], permission_changed: ['Changed a permission', 'غيّر صلاحية'], permissions_reset: ['Restored the original permissions', 'أعاد الصلاحيات الأصلية'], pickup_handover: ['Handed over children', 'سلّم طلاباً عند البوابة'], pickup_person_added: ['Authorised a pickup person', 'أضاف مخوّلاً بالاستلام'], pickup_person_revoked: ['Removed a pickup person', 'ألغى مخوّلاً بالاستلام'],
-  settings: ['Changed settings', 'عدّل الإعدادات'], signed_out_everyone: ['Signed everyone out', 'أخرج الجميع من الأجهزة'], staff_imported: ['Imported staff', 'استورد الكادر'], students_imported: ['Imported students', 'استورد الطلاب'], subscription_activated: ['Activated the subscription', 'فعّل الاشتراك'], system_locked: ['Locked the system', 'قفل النظام'], system_unlocked: ['Opened the system', 'فتح النظام'],
+  settings: ['Changed settings', 'عدّل الإعدادات'], recovery_code: ['Made a recovery code', 'أنشأ رمز استعادة'], password_recovered: ['Recovered the owner’s account', 'استعاد حساب المالك'], signed_out_everyone: ['Signed everyone out', 'أخرج الجميع من الأجهزة'], staff_imported: ['Imported staff', 'استورد الكادر'], students_imported: ['Imported students', 'استورد الطلاب'], subscription_activated: ['Activated the subscription', 'فعّل الاشتراك'], system_locked: ['Locked the system', 'قفل النظام'], system_unlocked: ['Opened the system', 'فتح النظام'],
   transport_requested: ['Requested the bus', 'طلب التسجيل في الباص'], transport_approved: ['Approved a bus registration', 'اعتمد تسجيل باص'], transport_rejected: ['Declined a bus registration', 'رفض تسجيل باص'], trip_started: ['Started a bus trip', 'بدأ رحلة باص'], trip_ended: ['Ended a bus trip', 'أنهى رحلة باص'], trip_emergency: ['Bus emergency', 'بلاغ طارئ من الباص'], view_as: ['Looked at the system as', 'شاهد النظام بعين'], meeting_booked: ['Booked a meeting', 'حجز لقاء'],
 };
 export const actVerb = a => (VERB[a.action] ? tt(...VERB[a.action]) : a.action);
@@ -518,7 +520,7 @@ export async function users(root) {
   await resourceView(root, 'users', { intro: own ? tt('You alone appoint the admin, the director and other owners.', 'أنت وحدك تعيّن الأدمن والمدير والمالكين الشركاء.') : tt('Leadership accounts belong to the owner.', 'حسابات القيادة من صلاحية المالك.'),
     cells: { role: r => `${esc(roleName(r.role))}${r.stages ? ` <small class="muted">${r.stages.split(',').map(stageName).join(sep())}</small>` : ''}${Number(r.custom_perms) ? ` <span class="pill info">${tt('personal permissions', 'صلاحيات خاصة')}</span>` : ''}` },
     rowActions: !own ? null : r => (r.role === 'owner' ? '' : `${['parent', 'student'].includes(r.role) ? '' : `<a class="btn btn--ghost btn--sm" data-act="p" href="#/permissions?person=${r.id}">${tt('Permissions', 'الصلاحيات')}</a> `}<button class="icon-btn" style="display:inline-grid;width:32px;height:32px" data-act="as" data-uid="${r.id}" aria-label="${tt('See the system as this person', 'شاهد النظام بعينه')}" title="${tt('See the system as this person', 'شاهد النظام بعينه')}">${ic('eye')}</button>`),
-    afterForm: el => { const f = el.querySelector('[name=role]'); const sync = () => [['stages', 'head'], ['student_id', 'student']].forEach(([n, r]) => { const x = el.querySelector(`[data-field="${n}"]`); if (x) x.hidden = f.value !== r; }); f.addEventListener('change', sync); sync(); } });
+    afterForm: el => { const f = el.querySelector('[name=role]'); const sync = () => [['stages', ['head', 'proctor']], ['student_id', ['student']]].forEach(([n, r]) => { const x = el.querySelector(`[data-field="${n}"]`); if (x) x.hidden = !r.includes(f.value); }); f.addEventListener('change', sync); sync(); } });
   root.addEventListener('click', e => { const b = e.target.closest('[data-act=as]'); if (b) viewAs(+b.dataset.uid); });
 }
 export const activity = root => resourceView(root, 'activity', { intro: tt('Every sign-in, change, decision, and every time staff open a child’s file.', 'كل دخول وتعديل وقرار، وكل مرة يفتح فيها موظف ملف طالب.'), onOpen: () => {}, cells: { action: r => esc(actVerb(r)), detail: r => esc(actDetail(r)), entity: r => esc(state.meta.resources[r.entity] ? L(state.meta.resources[r.entity].label) : '') } });
@@ -680,32 +682,6 @@ export async function account(root) {
 /* ========================================================= GENERIC */
 export const generic = (key, extra = {}) => root => resourceView(root, key, extra);
 
-/* ===================================================== DOCUMENT REQUESTS (slides 13 & 19) */
-const DOC_TYPES = { transcript: ['Transcript', 'تسلسل دراسي'], enrolment: ['Enrolment certificate', 'إفادة قيد'], marksheet: ['Mark sheet', 'كشف درجات'], conduct: ['Conduct certificate', 'شهادة سلوك'] };
-const DOC_STATUS = { pending: ['warn', 'Waiting', 'بانتظار الاعتماد'], ready: ['ok', 'Issued', 'صادرة'], rejected: ['bad', 'Declined', 'مرفوض'], revoked: ['', 'Withdrawn', 'مسحوبة'] };
-export async function documents(root) {
-  const rows = await api('/documents');
-  const pending = rows.filter(r => r.status === 'pending').length;
-  root.innerHTML = `${head(tt('Document requests', 'طلبات الوثائق'), tt('Families request documents from the app. Approving issues the document with a QR code anyone can scan to check it is genuine.', 'يطلب الأهالي الوثائق من التطبيق. الاعتماد يُصدر الوثيقة مع رمز QR يمكن لأي جهة مسحه للتحقق من صحتها.'))}
-    <div class="card"><div class="card__h"><h2>${tt(`${pending} waiting`, `${pending} بانتظار الاعتماد`)}</h2></div>
-    <div class="table-wrap"><table class="t"><thead><tr><th>${tt('Reference', 'المرجع')}</th><th>${tt('Document', 'الوثيقة')}</th><th>${tt('Student', 'الطالب')}</th><th>${tt('Requested', 'تاريخ الطلب')}</th><th>${tt('Status', 'الحالة')}</th><th></th></tr></thead><tbody>
-    ${rows.map(r => { const [tone, en, ar] = DOC_STATUS[r.status]; return `<tr>
-      <td dir="ltr">${esc(r.ref)}</td><td>${tt(...DOC_TYPES[r.type])}${r.purpose ? `<br><small class="muted">${esc(r.purpose)}</small>` : ''}</td>
-      <td>${esc(lang() === 'ar' && r.name_ar ? r.name_ar : r.first_name + ' ' + r.last_name)}<br><small class="muted">${esc(pick(r, 'label'))}</small></td>
-      <td>${fmtDateTime(r.requested_at)}</td><td><span class="pill ${tone}">${tt(en, ar)}</span>${r.reject_reason ? `<br><small class="muted">${esc(r.reject_reason)}</small>` : ''}</td>
-      <td style="white-space:nowrap">${!can('documents.approve') ? '' : r.status === 'pending' ? `<button class="btn btn--sm" data-ok="${r.id}">${ic('check')}${tt('Approve', 'اعتماد')}</button> <button class="btn btn--ghost btn--sm" data-no="${r.id}">${tt('Decline', 'رفض')}</button>`
-        : r.status === 'ready' ? `<button class="btn btn--ghost btn--sm" data-revoke="${r.id}">${tt('Withdraw', 'سحب')}</button>` : ''}</td></tr>`; }).join('') || `<tr><td colspan="6" class="muted">${t('nothing')}</td></tr>`}
-    </tbody></table></div></div>`;
-  const act = async (id, action, body) => { try { await api(`/documents/${id}/${action}`, { method: 'POST', body }); toast(tt('Done', 'تم')); documents(root); } catch (e) { toast(errText(e), true); } };
-  root.querySelectorAll('[data-ok]').forEach(b => b.addEventListener('click', () => { b.disabled = true; act(b.dataset.ok, 'approve'); }));
-  root.querySelectorAll('[data-no]').forEach(b => b.addEventListener('click', async () => {
-    if (await confirmBox(tt('Decline this request? The family will be notified.', 'رفض هذا الطلب؟ سيتم إشعار العائلة.'), tt('Decline', 'رفض'))) act(b.dataset.no, 'reject', {});
-  }));
-  root.querySelectorAll('[data-revoke]').forEach(b => b.addEventListener('click', async () => {
-    if (await confirmBox(tt('Withdraw this document? Its QR code will show it is no longer valid.', 'سحب هذه الوثيقة؟ سيُظهر رمز QR أنها لم تعد سارية.'), tt('Withdraw', 'سحب'))) act(b.dataset.revoke, 'revoke');
-  }));
-}
-
 /* ===================================================== BUS REGISTRATIONS (slide 10) */
 export async function transportRequests(root) {
   const rows = await api('/transport/requests');
@@ -822,16 +798,16 @@ export async function importStudents(root, params) {
   root.innerHTML = `${head(staff ? tt('Import staff', 'استيراد الكادر') : tt('Import students', 'استيراد الطلاب'), staff ? tt('Add teachers and staff from one Excel sheet: a staff record and a login account each, with a printed login letter. Set who teaches what on the Teaching assignments page.', 'أضف المعلمين والكادر من ملف إكسل واحد: سجل وحساب دخول لكل شخص مع رسالة دخول مطبوعة. حدّد من يدرّس ماذا من صفحة «توزيع المواد».') : tt('Add the whole school from one Excel sheet: students, missing classes, and one parent account per family with a printed login letter.', 'أضف المدرسة كاملة من ملف إكسل واحد: الطلاب والشعب الناقصة وحساب لكل عائلة مع رسالة دخول مطبوعة.'))}
     <div class="tabs" style="margin-bottom:16px"><a class="btn ${staff ? 'btn--ghost' : ''} btn--sm" href="#/import">${tt('Students & parents', 'الطلاب والأهالي')}</a> <a class="btn ${staff ? '' : 'btn--ghost'} btn--sm" href="#/import?type=staff">${tt('Staff', 'الكادر')}</a></div>
     <div class="grid g-2">
-      <div class="card card__b"><h2 style="margin-bottom:8px">1 · ${tt('Fill the template', 'املأ النموذج')}</h2><p class="muted" style="margin-bottom:12px">${tt('Open it in Excel, one student per row, then "Save as → CSV UTF-8". Headers may be in Arabic or English; the grade can be written "Grade 3", "الصف الثالث" or "3".', 'افتحه في إكسل، طالب واحد في كل سطر، ثم «حفظ باسم ← CSV UTF-8». يمكن كتابة العناوين بالعربية أو الإنكليزية، والصف «Grade 3» أو «الصف الثالث» أو «3».')}</p>
+      <div class="card card__b"><h2 style="margin-bottom:8px">1 · ${tt('Fill the template', 'املأ النموذج')}</h2><p class="muted" style="margin-bottom:12px">${tt('Open it in Excel, one student per row, then save it (xlsx or CSV). Headers may be in Arabic or English; the grade can be written "Grade 3", "الصف الثالث" or "3".', 'افتحه في إكسل، طالب واحد في كل سطر، ثم احفظه كملف إكسل (xlsx). يمكن كتابة العناوين بالعربية أو الإنكليزية، والصف «Grade 3» أو «الصف الثالث» أو «3».')}</p>
         <a class="btn btn--ghost" href="/api${base}/template.csv">${ic('print')}${tt('Download the template', 'تنزيل النموذج')}</a></div>
       <div class="card card__b"><h2 style="margin-bottom:8px">2 · ${tt('Choose the file', 'اختر الملف')}</h2><p class="muted" style="margin-bottom:12px">${tt('Nothing is saved until you confirm the preview.', 'لن يُحفظ شيء قبل تأكيد المعاينة.')}</p>
-        <input type="file" accept=".csv,text/csv" class="input" data-file></div>
+        <input type="file" accept=".xlsx,.csv,text/csv" class="input" data-file></div>
     </div>
     <div data-preview style="margin-top:18px"></div>`;
   const box = root.querySelector('[data-preview]');
   root.querySelector('[data-file]').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    const rows = parseCsv(await f.text());
+    let rows; try { rows = /\.xlsx$/i.test(f.name) ? await readXlsx(f) : parseCsv(await f.text()); } catch { rows = []; }
     if (rows.length < 2) { box.innerHTML = `<div class="card card__b">${tt('The file has no rows.', 'الملف لا يحتوي على أسطر.')}</div>`; return; }
     file = { headers: rows[0], rows: rows.slice(1) };
     try { preview = await api(`${base}/preview`, { method: 'POST', body: file }); }

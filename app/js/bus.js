@@ -107,7 +107,7 @@ export async function trip(root, id) {
       <div class="card navy">
         <b style="font-size:18px">${tt(`${s.boarded} of ${s.total} on board`, `صعد ${s.boarded} من ${s.total} طالباً`)}</b>
         <div class="bar" style="margin:10px 0"><i style="width:${s.total ? Math.round((s.boarded / s.total) * 100) : 0}%"></i></div>
-        <div class="row" style="justify-content:space-between"><span style="color:var(--gold)">${tt('Started', 'الانطلاق')} ${clock(t.started_at)}</span><span data-gps></span></div>
+        <div class="row" style="justify-content:space-between"><span style="color:var(--gold-lit)">${tt('Started', 'الانطلاق')} ${clock(t.started_at)}</span><span data-gps></span></div>
         ${demo && !done ? `<button class="btn ghost" data-sim style="margin-top:12px;min-height:42px;background:transparent;color:#fff;border-color:rgba(255,255,255,.25)">${ic('refresh')}${sim ? tt('Stop demo drive', 'إيقاف المحاكاة') : tt('Demo drive (for the preview)', 'محاكاة القيادة (للعرض التجريبي)')}</button>` : ''}
       </div>
       ${!done && cur ? `<h2 class="section-title">${cur.type === 'school' ? tt('At school', 'في المدرسة') : `${tt('Stop', 'المحطة')}: ${esc(pick(cur, 'name'))}`}</h2>

@@ -1,7 +1,7 @@
 // Parent and student screens (proposal slides 1, 5, 6, 7, 8, 17, 20).
 import { canPrint, printPage,
   api, tt, pick, esc, ic, num, pct, money, date, ago, first, initial, today, API_BASE,
-  topbar, avatar, skeleton, emptyState, sheet, soonSheet, toast, errorText,
+  topbar, avatar, skeleton, emptyState, sheet, showPosters, toast, errorText,
   logo,
 } from './core.js';
 
@@ -19,22 +19,23 @@ const classLabel = c => pick(c, 'label');
 
 /* ================================================================ HOME (slides 1 & 5) */
 // Services on the deck's home grid. Phase 1 tiles open real screens; later phases say when they arrive.
-const SERVICES = c => [
-  ...(c.stage === 'kg' ? [{ icon: 'sparkle', en: "Today's report", ar: 'تقرير اليوم', href: `#/kg/${c.id}` }] : []),
-  ...(state.home?.user?.role === 'parent' ? [{ icon: 'wallet', en: 'Finance', ar: 'المالية', href: `#/finance/${c.id}` }] : []),
-  { icon: 'chart', en: 'Marks', ar: 'العلامات', href: `#/marks/${c.id}` },
-  { icon: 'bus', en: 'Transport', ar: 'المواصلات', href: `#/transport/${c.id}` },
-  { icon: 'pin', en: 'Bus tracking', ar: 'تتبع الباص', href: `#/track/${c.id}` },
-  { icon: 'doc', en: 'Documents', ar: 'الوثائق', href: `#/documents/${c.id}` },
-  { icon: 'book', en: 'Homework', ar: 'الوظائف', href: `#/homework/${c.id}` },
-  { icon: 'calendar', en: 'Attendance', ar: 'الحضور', href: `#/attendance/${c.id}` },
-  { icon: 'grid', en: 'Timetable', ar: 'البرنامج', href: `#/timetable/${c.id}` },
-  { icon: 'megaphone', en: 'Announcements', ar: 'التعاميم', href: '#/announcements' },
-  ...(state.home?.user?.role === 'parent' ? [{ icon: 'msg', en: 'Teachers', ar: 'المعلمون', href: `#/teachers/${c.id}` }] : []),
-  { icon: 'wallet', en: 'Canteen', ar: 'المقصف', href: `#/canteen/${c.id}` },
-  ...(state.home?.user?.role === 'parent' ? [{ icon: 'key', en: 'Safe pickup', ar: 'الاستلام الآمن', href: '#/pickup' }] : []),
+// [key, icon, English, Arabic, link, part of the system it belongs to, parents only]
+const TILES = c => [
+  ...(c.stage === 'kg' ? [['kg', 'sparkle', "Today's report", 'تقرير اليوم', `#/kg/${c.id}`, 'kg']] : []),
+  ['finance', 'wallet', 'Finance', 'المالية', `#/finance/${c.id}`, null, true], ['marks', 'chart', 'Marks', 'العلامات', `#/marks/${c.id}`],
+  ['documents', 'doc', 'Documents', 'الوثائق', `#/documents/${c.id}`],
+  ['transport', 'bus', 'Transport', 'المواصلات', `#/transport/${c.id}`, 'bus'], ['track', 'pin', 'Bus tracking', 'تتبع الباص', `#/track/${c.id}`, 'bus'],
+  ['homework', 'book', 'Homework', 'الوظائف', `#/homework/${c.id}`], ['attendance', 'calendar', 'Attendance', 'الحضور', `#/attendance/${c.id}`],
+  ['timetable', 'grid', 'Timetable', 'البرنامج', `#/timetable/${c.id}`], ['announcements', 'megaphone', 'Announcements', 'التعاميم', '#/announcements'],
+  ['behaviour', 'star', 'Behaviour', 'السلوك', `#/behaviour/${c.id}`, 'behaviour'], ['teachers', 'msg', 'Teachers', 'المعلمون', `#/teachers/${c.id}`, 'chat', true],
+  ['canteen', 'wallet', 'Canteen', 'المقصف', `#/canteen/${c.id}`, 'canteen'], ['pickup', 'key', 'Safe pickup', 'الاستلام الآمن', '#/pickup', 'pickup', true],
 ];
-const PHASE = n => tt(`Arrives in phase ${n} of the plan`, `يصل في المرحلة ${n} من الخطة`);
+// The school decides which parts it uses and in what order the tiles stand.
+const SERVICES = c => {
+  const h = state.home || {}, order = h.tiles || [], at = k => { const i = order.indexOf(k); return i < 0 ? 99 : i; };
+  return TILES(c).filter(([, , , , , part, parents]) => (!part || h.modules?.[part] !== false) && (!parents || h.user?.role === 'parent'))
+    .map((x, i) => ({ x, i })).sort((a, b) => at(a.x[0]) - at(b.x[0]) || a.i - b.i).map(({ x: [key, icon, en, ar, href] }) => ({ key, icon, en, ar, href }));
+};
 
 export async function home(root) {
   root.innerHTML = `<div class="screen">${skeleton(1, 60)}${skeleton(1, 80)}${skeleton(3, 110)}</div>`;
@@ -48,6 +49,7 @@ export async function home(root) {
   root.innerHTML = `<div class="screen">
     ${helloBar(d, me, isStudent ? classLabel(c) : tt('Parent', 'ولي أمر'), isStudent ? c : null)}
     ${!isStudent && d.children.length > 1 ? `<div class="kids" role="group" aria-label="${tt('Choose a child', 'اختر الابن')}">${d.children.map(k => `<button class="kid" data-kid="${k.id}" aria-pressed="${k.id === c.id}">${avatar(childName(k), k.photo)}${esc(childName(k))}</button>`).join('')}</div>` : ''}
+    <div data-posters></div>
     <a class="banner" href="${banner.href}"><span class="ico gold">${ic(banner.icon)}</span><div class="grow"><b>${esc(banner.title)}</b><span>${esc(banner.sub)}</span></div>${ic('chevron')}</a>
     <div class="stats">
       <a class="stat" href="#/attendance/${c.id}"><b>${pct(c.attendance30)}</b><span>${tt('Attendance', 'الحضور')}</span></a>
@@ -55,17 +57,11 @@ export async function home(root) {
       ${c.balance == null ? `<a class="stat" href="#/homework/${c.id}"><b>${c.homeworkDue}</b><span>${tt('Homework', 'الوظائف')}</span></a>` : `<a class="stat" href="#/finance/${c.id}"><b style="${c.balance > 0 ? 'color:var(--bad)' : 'color:var(--ok)'}">${c.balance > 0 ? pct(100 - c.paidPct) : '✓'}</b><span>${c.balance > 0 ? tt('Fees left', 'متبقي الرسوم') : tt('Fees paid', 'الرسوم مسددة')}</span></a>`}
     </div>
     <h2 class="section-title">${tt('Services', 'الخدمات')}</h2>
-    <div class="tiles">${SERVICES(c).map((s, i) => s.href
-      ? `<a class="tile" href="${s.href}" style="animation:enter .4s var(--ease) ${i * 30}ms both"><span class="ico">${ic(s.icon)}</span><b>${tt(s.en, s.ar)}</b></a>`
-      : `<button class="tile" data-soon="${i}" style="animation:enter .4s var(--ease) ${i * 30}ms both;text-align:start"><span class="soon">${tt('Soon', 'قريباً')}</span><span class="ico">${ic(s.icon)}</span><b>${tt(s.en, s.ar)}</b></button>`).join('')}</div>
+    <div class="tiles">${SERVICES(c).map((s, i) => `<a class="tile" href="${s.href}" style="animation:enter .4s var(--ease) ${i * 30}ms both"><span class="ico">${ic(s.icon)}</span><b>${tt(s.en, s.ar)}</b></a>`).join('')}</div>
     ${d.upcoming?.length ? `<h2 class="section-title">${tt('Coming up', 'قريباً في المدرسة')}</h2><div class="list">${d.upcoming.map(e => `<div class="item"><span class="ico sm">${ic('calendar')}</span><div class="grow"><b>${esc(pick(e, 'title'))}</b><small>${date(e.start_date, { weekday: 'long', day: 'numeric', month: 'long' })}</small></div></div>`).join('')}</div>` : ''}
   </div>`;
   root.querySelectorAll('[data-kid]').forEach(b => b.addEventListener('click', () => { setChild(b.dataset.kid); home(root); }));
-  const services = SERVICES(c);
-  root.querySelectorAll('[data-soon]').forEach(b => b.addEventListener('click', () => {
-    const s = services[b.dataset.soon];
-    soonSheet(s.icon, tt(s.en, s.ar), tt(s.soon[0], s.soon[1]), PHASE(s.soon[2]));
-  }));
+  showPosters(root);
 }
 
 function helloBar(d, name, sub, child) {
@@ -77,7 +73,7 @@ function helloBar(d, name, sub, child) {
 function bannerFor(c) {
   const n = childName(c);
   const f = c.gender === 'f'; // Arabic agrees with the child's gender
-  const b = c.bus?.trip;
+  const b = state.home?.modules?.bus !== false && c.bus?.trip;
   if (b && b.status === 'running' && ['on_way', 'near'].includes(b.stage)) return { icon: 'bus', title: b.kind === 'morning' ? tt('The bus is coming', 'الباص قادم') : tt('The bus is on its way home', 'الباص في طريق العودة'), sub: b.minutes == null ? tt('On the way · tap to follow it', 'في الطريق · اضغط للمتابعة') : tt(`Arrives in ${b.minutes} min`, `يصل خلال ${b.minutes === 1 ? 'دقيقة واحدة' : b.minutes === 2 ? 'دقيقتين' : b.minutes <= 10 ? b.minutes + ' دقائق' : b.minutes + ' دقيقة'}`), href: `#/track/${c.id}` };
   if (b && b.status === 'running' && b.stage === 'on_board') return { icon: 'bus', title: tt(`${n} is on the bus`, f ? `${n} في الباص` : `${n} في الباص`), sub: tt('On the way to school', 'في الطريق إلى المدرسة'), href: `#/track/${c.id}` };
   if (c.todayAttendance === 'absent') return { icon: 'calendar', title: tt(`${n} is absent today`, `${n} ${f ? 'غائبة' : 'غائب'} اليوم`), sub: tt('Recorded by the class teacher', 'سجّله معلم الصف'), href: `#/attendance/${c.id}` };
@@ -102,7 +98,7 @@ export async function finance(root, id) {
       <div class="muted small">${tt('Remaining fees', 'المتبقي من الرسوم')}</div>
       <div class="big-num num" style="margin:6px 0 12px">${money(d.remaining, cur)}</div>
       <div class="bar"><i style="width:${d.paidPct}%"></i></div>
-      <div class="row" style="margin-top:10px;justify-content:space-between"><span style="color:var(--gold);font-weight:700">${tt(`${d.paidPct}% paid`, `تم سداد ${d.paidPct}%`)}</span><span class="muted small">${tt('Total', 'الإجمالي')} ${money(d.billed, cur)}</span></div>
+      <div class="row" style="margin-top:10px;justify-content:space-between"><span style="color:var(--gold-lit);font-weight:700">${tt(`${d.paidPct}% paid`, `تم سداد ${d.paidPct}%`)}</span><span class="muted small">${tt('Total', 'الإجمالي')} ${money(d.billed, cur)}</span></div>
     </div>
     <h2 class="section-title">${tt('Instalments', 'الأقساط')}</h2>
     <div class="list">${d.invoices.map(i => { const [k, en, ar] = STATUS[i.status]; return `<div class="inst">
@@ -161,7 +157,7 @@ export async function marks(root, id, params) {
       <div class="card" style="margin-top:12px">${d.subjects.filter(s => s.level).map(s => `<div class="subj"><div class="row"><b class="grow">${esc(pick(s, 'name'))}</b>${stars(s.level.key)}</div><small class="muted">${esc(tt(s.level.en, s.level.ar))}</small></div>`).join('')}</div>` : `
       <div class="card navy"><div class="row">
         <div class="grow"><div class="muted small">${tt('Overall average', 'المعدل العام')}</div><div class="big-num num">${pct(d.overall)}</div></div>
-        ${d.rank ? `<div style="text-align:end"><div class="muted small">${tt('Class rank', 'ترتيب الصف')}</div><div style="color:var(--gold);font-size:22px;font-weight:800">${tt(`${d.rank} of ${d.classSize}`, `${d.rank} من ${d.classSize}`)}</div></div>` : ''}
+        ${d.rank ? `<div style="text-align:end"><div class="muted small">${tt('Class rank', 'ترتيب الصف')}</div><div style="color:var(--gold-lit);font-size:22px;font-weight:800">${tt(`${d.rank} of ${d.classSize}`, `${d.rank} من ${d.classSize}`)}</div></div>` : ''}
       </div><div class="muted small" style="margin-top:8px">${tt('Class average', 'معدل الصف')} ${pct(d.classAvg)} · ${esc(tt(d.level.en, d.level.ar))}</div></div>
       <div class="card" style="margin-top:12px">${d.subjects.filter(s => s.avg != null).map(s => `<div class="subj ${s.avg < 70 ? 'low' : ''}"><div class="row"><b class="grow">${esc(pick(s, 'name'))}</b><b class="num">${num(s.avg)}</b></div><div class="bar"><i style="width:${s.avg}%"></i></div>${s.class_avg != null ? `<span class="cmp">${tt('Class average', 'معدل الصف')} ${num(s.class_avg)}</span>` : ''}</div>`).join('')}</div>`}
     ${d.note ? `<div class="card" style="margin-top:12px"><div class="row"><span class="ico sm">${ic('msg')}</span><div class="grow"><b style="color:var(--gold-deep)">${tt('Teacher\'s note', 'ملاحظة المعلم')}</b><div>${esc(d.note.comment)}</div><small class="muted">${esc(pick(d.note, 'teacher') || '')} · ${esc(pick(d.note, 'subject'))}</small></div></div></div>` : ''}
@@ -252,3 +248,13 @@ export async function notifications(root, _id, params) {
 }
 
 export { errorText };
+
+/* ================================================================ BEHAVIOUR */
+const CONDUCT = { good: ['ok', 'Praise', 'سلوك إيجابي', 'star'], note: ['plain', 'Note', 'ملاحظة', 'msg'], warning: ['bad', 'Warning', 'إنذار', 'x'], late: ['warn', 'Lateness', 'تأخر', 'clock'], incident: ['bad', 'Incident', 'حادثة', 'x'] };
+export async function behaviour(root, id) {
+  root.innerHTML = `<div class="screen">${topbar(tt('Behaviour', 'السلوك'))}${skeleton(3, 80)}</div>`;
+  const rows = await api(`/app/behaviour/${id}`), kid = state.home?.children?.find(k => k.id === +id);
+  root.innerHTML = `<div class="screen">${topbar(tt('Behaviour', 'السلوك'), { sub: kid ? esc(childName(kid)) : '' })}
+    <div class="list">${rows.map(r => { const [k, en, ar, icon] = CONDUCT[r.kind] || CONDUCT.note; return `<div class="card" style="margin:0"><div class="row"><span class="ico sm">${ic(icon)}</span><span class="pill ${k}">${tt(en, ar)}</span><span class="grow"></span><small class="muted">${date(r.created_at, { day: 'numeric', month: 'long' })}</small></div><p style="margin-top:10px;white-space:pre-wrap">${esc(r.body)}</p></div>`; }).join('')
+      || emptyState('star', tt('No notes from the school. All is well.', 'لا ملاحظات من المدرسة. الأمور على ما يرام.'))}</div></div>`;
+}

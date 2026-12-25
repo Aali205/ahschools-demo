@@ -1,6 +1,6 @@
 // Teacher screens (proposal slide 9): today's lessons, one-minute attendance,
 // and marks entered as a draft, then approved and published to families.
-import { api, tt, pick, esc, ic, num, date, today, first, topbar, avatar, skeleton, emptyState, toast, sheet, errorText } from './core.js';
+import { api, tt, pick, esc, ic, num, date, today, first, topbar, avatar, skeleton, emptyState, toast, sheet, errorText, showPosters } from './core.js';
 
 let home_ = null;
 const classById = id => home_?.classes.find(c => c.id === Number(id));
@@ -9,19 +9,20 @@ const classById = id => home_?.classes.find(c => c.id === Number(id));
 export async function home(root) {
   root.innerHTML = `<div class="screen">${skeleton(1, 60)}${skeleton(4, 64)}</div>`;
   const d = home_ = await api('/app/home');
-  const unmarked = d.classes.filter(c => !c.marked_today);
+  const unmarked = d.classes.filter(c => !c.marked_today), on = m => d.modules?.[m] !== false;
   root.innerHTML = `<div class="screen">
     <div class="hello">${avatar(d.user.name)}<div class="grow"><h1>${tt('Good day', 'يوم سعيد')}${tt(', ', '، ')}${esc(first(d.user.name))}</h1><div class="sub">${date(today(), { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
       <a class="icon-btn" href="#/notifications" aria-label="${tt('Notifications', 'الإشعارات')}">${ic('bell')}${d.unread ? `<span class="dot">${d.unread}</span>` : ''}</a></div>
+    <div data-posters></div>
     <a class="banner" href="#/t/attendance${unmarked[0] ? `?class=${unmarked[0].id}` : ''}"><span class="ico gold">${ic('calendar')}</span><div class="grow">
       <b>${unmarked.length ? tt(`${unmarked.length} classes still to mark`, `${unmarked.length} شعب بانتظار تسجيل الحضور`) : tt('Attendance done for today', 'تم تسجيل الحضور لكل شعبك اليوم')}</b>
       <span>${tt('Present, absent or late in one tap', 'حاضر أو غائب أو متأخر بلمسة واحدة')}</span></div>${ic('chevron')}</a>
     <div class="tiles" style="margin-top:12px">
       <a class="tile" href="#/t/attendance"><span class="ico">${ic('calendar')}</span><b>${tt('Take attendance', 'تسجيل الحضور')}</b></a>
-      ${d.classes.some(c => c.stage === 'kg') ? `<a class="tile" href="#/t/kg"><span class="ico">${ic('sparkle')}</span><b>${tt('Nursery report', 'تقرير الروضة')}</b></a>` : ''}
-      <a class="tile" href="#/gate"><span class="ico">${ic('key')}</span><b>${tt('Pickup gate', 'بوابة الاستلام')}</b></a>
-      <a class="tile" href="#/t/messages"><span class="ico">${ic('msg')}</span><b>${tt('Messages', 'الرسائل')}</b></a>
-      <a class="tile" href="#/t/meetings"><span class="ico">${ic('calendar')}</span><b>${tt('Meetings', 'مواعيد اللقاءات')}</b></a>
+      ${on('kg') && d.classes.some(c => c.stage === 'kg') ? `<a class="tile" href="#/t/kg"><span class="ico">${ic('sparkle')}</span><b>${tt('Nursery report', 'تقرير الروضة')}</b></a>` : ''}
+      ${on('pickup') ? `<a class="tile" href="#/gate"><span class="ico">${ic('key')}</span><b>${tt('Pickup gate', 'بوابة الاستلام')}</b></a>` : ''}
+      ${on('chat') ? `<a class="tile" href="#/t/messages"><span class="ico">${ic('msg')}</span><b>${tt('Messages', 'الرسائل')}</b></a>` : ''}
+      ${on('chat') ? `<a class="tile" href="#/t/meetings"><span class="ico">${ic('calendar')}</span><b>${tt('Meetings', 'مواعيد اللقاءات')}</b></a>` : ''}
       <a class="tile" href="#/t/marks"><span class="ico">${ic('chart')}</span>${d.drafts ? `<span class="soon" style="background:var(--gold-soft);color:var(--warn)">${tt(`${d.drafts} drafts`, `${d.drafts} مسودة`)}</span>` : ''}<b>${tt('Enter marks', 'رصد العلامات')}</b></a>
     </div>
     <h2 class="section-title">${tt('Today', 'حصص اليوم')}</h2>
@@ -29,6 +30,7 @@ export async function home(root) {
     <h2 class="section-title">${tt('My classes', 'شعبي')}</h2>
     <div class="list">${d.classes.map(c => `<a class="item" href="#/t/attendance?class=${c.id}"><span class="ico sm">${ic('users')}</span><div class="grow"><b>${esc(pick(c, 'label'))}</b><small>${c.students} ${tt('students', 'طالب')}${c.is_homeroom ? ' · ' + tt('Homeroom', 'مربي الصف') : ''}</small></div><span class="pill ${c.marked_today ? 'ok' : 'warn'}">${c.marked_today ? tt('Marked', 'مُسجّل') : tt('Not yet', 'لم يُسجّل')}</span></a>`).join('')}</div>
   </div>`;
+  showPosters(root);
 }
 
 // Brings the selected class chip into view (the row scrolls sideways).

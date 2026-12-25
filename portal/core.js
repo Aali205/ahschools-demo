@@ -91,6 +91,8 @@ const ERR = {
   has_payments: ['Money was received on this, so it cannot be removed.', 'قُبضت دفعات عليه، فلا يمكن إلغاؤه أو حذفه.'], already_reversed: ['This receipt was already reversed.', 'هذا الإيصال معكوس من قبل.'], already_pending: ['The same request is already waiting for the owner.', 'الطلب نفسه بانتظار المالك.'], reason_required: ['Write the reason.', 'اكتب السبب.'],
   own_request: ['You cannot approve your own request.', 'لا يمكنك اعتماد طلبك بنفسك.'], use_enroll: ['Use "Enrol as student".', 'استخدم «تسجيل كطالب».'], already_enrolled: ['Already enrolled.', 'مسجّل من قبل.'], invalid_parent: ['Choose a parent account.', 'اختر حساب ولي أمر.'],
   password_too_short: ['Use at least 8 characters.', 'استخدم 8 أحرف على الأقل.'], wrong_password: ['The current password is not right.', 'كلمة المرور الحالية غير صحيحة.'], missing_fields: ['Fill in the marked fields.', 'املأ الحقول المطلوبة.'], student_required: ['Choose the student.', 'اختر الطالب.'], invalid_temperature: ['Temperature should be between 30 and 45.', 'الحرارة يجب أن تكون بين 30 و45.'],
+  not_approved: ['The director has not approved this yet.', 'لم يوافق المدير على هذا الطلب بعد.'], write_document: ['Write the text of the paper or add its picture.', 'اكتب نص الورقة أو أضف صورتها.'], describe_document: ['Write which paper is needed.', 'اكتب الورقة المطلوبة.'], already_requested: ['The same document is already being prepared.', 'الوثيقة نفسها قيد الإنجاز.'], invalid_dates: ['The end is before the start.', 'تاريخ النهاية قبل البداية.'], already_decided: ['This request was already decided.', 'تم البتّ في هذا الطلب.'], module_off: ['This part is switched off in this school.', 'هذا القسم غير مفعّل في المدرسة.'], license_other_school: ['This code was made for another installation. Send AHSCHOOLS your installation number.', 'هذا الرمز لنسخة أخرى. أرسل رقم نسختك إلى AHSCHOOLS.'],
+  invalid_recovery: ['The login or the recovery code is not right.', 'اسم الدخول أو رمز الاستعادة غير صحيح.'], invalid_file: ['This file could not be read. Save it as .xlsx or CSV.', 'تعذرت قراءة الملف. احفظه بصيغة xlsx أو CSV.'],
   invalid_license: ['This code is not valid. Copy the whole code from AHSCHOOLS.', 'الرمز غير صالح. انسخ الرمز كاملاً كما وصلك من AHSCHOOLS.'], license_expired: ['This code has already expired.', 'هذا الرمز منتهي الصلاحية.'], no_children: ['Choose a child who has not left yet.', 'اختر طالباً لم يُسلَّم بعد.'], empty: ['Write something first.', 'اكتب شيئاً أولاً.'], change_password_first: ['Change your password first.', 'غيّر كلمة المرور أولاً.'],
 };
 export function errText(e) {
@@ -99,7 +101,8 @@ export function errText(e) {
 }
 export async function lookup(name, fresh = false) {
   if (!fresh && state.lookups[name]) return state.lookups[name];
-  return (state.lookups[name] = await api('/lookup/' + name));
+  // Somebody who may only read a record is not given the lists needed to edit it.
+  try { return (state.lookups[name] = await api('/lookup/' + name)); } catch (e) { if (e.status === 403) return []; throw e; }
 }
 export const lookupLabel = (list, id) => { const r = list?.find(x => String(x.id) === String(id)); return r ? pick(r, 'label') : ''; };
 

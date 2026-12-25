@@ -1,20 +1,18 @@
 // Student documents (proposal slide 13): request, "my requests", and the issued
 // certificate with its QR stamp. Office approvals (slide 19) live here too.
-import { canPrint, printPage, api, tt, esc, ic, num, date, topbar, skeleton, emptyState, toast, sheet, errorText, logo } from './core.js';
+import { canPrint, printPage, api, tt, esc, ic, num, date, topbar, skeleton, emptyState, toast, sheet, errorText, logo, API_BASE } from './core.js';
 import { state } from './family.js';
+import { DOCS, docTitle, certificate } from './certificate.js';
 
-export const DOCS = {
-  transcript: ['Transcript', 'تسلسل دراسي', 'Your child\'s classes by year', 'الصفوف التي درسها الطالب في كل عام'],
-  enrolment: ['Enrolment certificate', 'إفادة قيد', 'Confirms your child studies here this year', 'تثبت أن الطالب مسجّل في المدرسة هذا العام'],
-  marksheet: ['Mark sheet', 'كشف درجات', 'Published results by term', 'النتائج المنشورة لكل فصل'],
-  conduct: ['Conduct certificate', 'شهادة سلوك', 'Good conduct and attendance', 'حسن السيرة والسلوك والمواظبة'],
-};
 const STATUS = {
-  pending: ['warn', 'In review', 'قيد المراجعة', 'clock'],
-  ready: ['ok', 'Ready to download', 'جاهزة للتحميل', 'checkCircle'],
+  pending: ['warn', 'With the director', 'عند الإدارة', 'clock'],
+  approved: ['warn', 'Being prepared', 'قيد التجهيز', 'doc'],
+  ready: ['ok', 'Ready', 'جاهزة', 'checkCircle'],
   rejected: ['bad', 'Declined', 'لم يُعتمد', 'x'],
   revoked: ['plain', 'Withdrawn', 'مسحوبة', 'x'],
 };
+// Where the paper is now: asked, approved by the director, sent.
+const road = s => (['pending', 'approved'].includes(s) ? `<ol class="road" data-at="${s === 'pending' ? 1 : 2}">${[tt('Asked', 'أُرسل الطلب'), tt('Director', 'موافقة الإدارة'), tt('Stamped and sent', 'ختم وإرسال')].map((x, i) => `<li class="${i < (s === 'pending' ? 1 : 2) ? 'done' : i === (s === 'pending' ? 1 : 2) ? 'now' : ''}">${x}</li>`).join('')}</ol>` : '');
 const kidName = k => (k ? tt(k.first_name, (k.name_ar || '').split(' ')[0] || k.first_name) : '');
 
 /* ================================================================ REQUEST + MY REQUESTS */
@@ -25,25 +23,31 @@ export async function documents(root, id) {
   const kid = state.home?.children?.find(k => k.id === +id);
   root.innerHTML = `<div class="screen">
     ${topbar(tt('Request a document', 'طلب وثيقة'), { sub: esc(kidName(kid)) })}
-    <div class="list" role="radiogroup" aria-label="${tt('Document type', 'نوع الوثيقة')}">${Object.entries(DOCS).map(([k, [en, ar, den, dar]]) => `
+    <div class="list" role="radiogroup" aria-label="${tt('Document type', 'نوع الوثيقة')}">${Object.entries(DOCS).filter(([k]) => k !== 'fees' || state.home?.user?.role === 'parent').map(([k, [en, ar, den, dar]]) => `
       <button class="item choice" role="radio" data-type="${k}" aria-checked="${k === chosen}"><span class="ico sm">${ic('doc')}</span><div class="grow"><b>${tt(en, ar)}</b><small>${tt(den, dar)}</small></div><span class="radio" aria-hidden="true">${ic('check')}</span></button>`).join('')}</div>
-    <label class="label" for="purpose" style="margin-top:14px">${tt('What is it for? (optional)', 'الغرض من الوثيقة (اختياري)')}</label>
-    <div class="field"><input id="purpose" maxlength="200" placeholder="${tt('e.g. for the embassy', 'مثال: لتقديمها إلى السفارة')}"></div>
+    <label class="label" for="purpose" data-why style="margin-top:14px"></label>
+    <div class="field"><input id="purpose" maxlength="200"></div>
     <button class="btn" data-send>${ic('doc')}${tt('Send request', 'إرسال الطلب')}</button>
     <h2 class="section-title">${tt('My requests', 'طلباتي')}</h2>
     <div class="list">${list.map(d => {
-      const [k, en, ar, icon] = STATUS[d.status]; const [ten, tar] = DOCS[d.type]; const open = d.status === 'ready';
-      const inner = `<span class="ico sm ${k === 'ok' ? 'ok' : ''}">${ic(icon)}</span><div class="grow"><b>${tt(ten, tar)}</b><small>${esc(d.ref)} · ${date(d.requested_at, { day: 'numeric', month: 'short' })}${d.reject_reason ? ' · ' + esc(d.reject_reason) : ''}</small></div><span class="pill ${k}">${tt(en, ar)}</span>`;
-      return open ? `<a class="item" href="#/document/${d.id}">${inner}</a>` : `<div class="item">${inner}</div>`;
+      const [k, en, ar, icon] = STATUS[d.status]; const open = d.status === 'ready';
+      const inner = `<span class="ico sm ${k === 'ok' ? 'ok' : ''}">${ic(icon)}</span><div class="grow"><b>${esc(docTitle(d, tt))}</b><small>${esc(d.ref)} · ${date(d.requested_at, { day: 'numeric', month: 'short' })}${d.reject_reason ? ' · ' + esc(d.reject_reason) : ''}</small></div><span class="pill ${k}">${tt(en, ar)}</span>`;
+      return open ? `<a class="item" href="#/document/${d.id}">${inner}</a>` : `<div class="item${road(d.status) ? ' tall' : ''}">${inner}${road(d.status)}</div>`;
     }).join('') || emptyState('doc', tt('No requests yet.', 'لا توجد طلبات بعد.'))}</div>
   </div>`;
+  const why = () => {
+    root.querySelector('[data-why]').textContent = chosen === 'other' ? tt('Which paper do you need?', 'ما الورقة المطلوبة؟') : tt('What is it for? (optional)', 'الغرض من الوثيقة (اختياري)');
+    root.querySelector('#purpose').placeholder = chosen === 'other' ? tt('e.g. a letter for the scholarship office', 'مثال: كتاب إلى مكتب المنح') : tt('e.g. for the embassy', 'مثال: لتقديمها إلى السفارة');
+  }; why();
   const radios = [...root.querySelectorAll('[data-type]')];
-  radios.forEach(b => b.addEventListener('click', () => { chosen = b.dataset.type; radios.forEach(r => r.setAttribute('aria-checked', String(r === b))); }));
+  radios.forEach(b => b.addEventListener('click', () => { chosen = b.dataset.type; radios.forEach(r => r.setAttribute('aria-checked', String(r === b))); why(); }));
   root.querySelector('[data-send]').addEventListener('click', async e => {
-    const btn = e.currentTarget; btn.disabled = true;
+    const btn = e.currentTarget, box = root.querySelector('#purpose');
+    if (chosen === 'other' && !box.value.trim()) { toast(tt('Write which paper you need', 'اكتبوا الورقة المطلوبة'), '', 'x'); return box.focus(); }
+    btn.disabled = true;
     try {
       const r = await api('/app/documents', { method: 'POST', body: { student_id: Number(id), type: chosen, purpose: root.querySelector('#purpose').value } });
-      toast(tt('Request sent', 'تم إرسال الطلب'), tt(`Reference ${r.ref}. You will be notified when it is ready.`, `الرقم المرجعي ${r.ref}. سيصلك إشعار عند جاهزيتها.`));
+      toast(tt('Request sent', 'تم إرسال الطلب'), tt(`Reference ${r.ref}. The director sees it first, then the office sends it here.`, `الرقم المرجعي ${r.ref}. توافق الإدارة أولاً، ثم يرسلها القسم المختص إليكم هنا.`));
       documents(root, id);
     } catch (err) {
       toast(err.code === 'already_requested' ? tt('This request is already in review', 'لديك طلب قيد المراجعة لهذه الوثيقة') : errorText(err), '', 'x');
@@ -53,44 +57,12 @@ export async function documents(root, id) {
 }
 
 /* ================================================================ THE ISSUED DOCUMENT */
-function certificateText(type, c) {
-  const s = c.student, f = s.gender === 'f';
-  const name = tt(s.name_en, s.name_ar || s.name_en), cls = tt(s.class_en, s.class_ar || s.class_en);
-  const who = f ? 'الطالبة' : 'الطالب';
-  return {
-    enrolment: tt(`This is to certify that ${name} (student no. ${s.student_no}) is enrolled at ${c.school.name_en} in ${cls} for the academic year ${c.year}. Issued at the request of the family.`,
-      `تشهد إدارة ${c.school.name_ar} بأن ${who} ${name} ${f ? 'ذات' : 'ذا'} الرقم المدرسي ${s.student_no} ${f ? 'مسجّلة' : 'مسجّل'} لدينا في ${cls} للعام الدراسي ${c.year}، وقد أُعطيت ${f ? 'لها' : 'له'} هذه الإفادة بناءً على طلب ${f ? 'وليّ أمرها' : 'وليّ أمره'}.`),
-    conduct: tt(`This is to certify that ${name}, of ${cls}, is known to us for good conduct and behaviour.${c.attendance?.rate != null ? ` Attendance this year: ${c.attendance.rate}%.` : ''}`,
-      `تشهد إدارة ${c.school.name_ar} بأن ${who} ${name} في ${cls} ${f ? 'حسنة' : 'حسن'} السيرة والسلوك.${c.attendance?.rate != null ? ` نسبة المواظبة هذا العام ${c.attendance.rate}%.` : ''}`),
-    transcript: tt(`Study record of ${name} (student no. ${s.student_no}), enrolled on ${s.enrolled_on || '–'}.`,
-      `السجل الدراسي ${f ? 'للطالبة' : 'للطالب'} ${name} ${f ? 'ذات' : 'ذي'} الرقم المدرسي ${s.student_no}، تاريخ التسجيل ${s.enrolled_on || '–'}.`),
-    marksheet: tt(`Published results of ${name}, ${cls}, academic year ${c.year}.`,
-      `النتائج المنشورة ${f ? 'للطالبة' : 'للطالب'} ${name}، ${cls}، العام الدراسي ${c.year}.`),
-  }[type];
-}
-function certificateTable(type, c) {
-  if (type === 'transcript') return `<table class="doc-table"><tr><th>${tt('Year', 'العام')}</th><th>${tt('Class', 'الصف')}</th></tr>${c.history.map(h => `<tr><td>${esc(h.year)}</td><td>${esc(tt(h.class_en, h.class_ar))}</td></tr>`).join('')}</table>`;
-  if (type === 'marksheet') return c.terms.map(t => `<p class="doc-sub">${tt(`Term ${t.term}`, t.term === 1 ? 'الفصل الأول' : 'الفصل الثاني')}</p>
-    <table class="doc-table">${t.subjects.map(r => `<tr><td>${esc(tt(r.name_en, r.name_ar))}</td><td class="num">${num(r.avg)}</td></tr>`).join('')}<tr class="tot"><td>${tt('Average', 'المعدل')}</td><td class="num">${num(t.overall)}</td></tr></table>`).join('')
-    || `<p class="muted">${tt('No published results yet.', 'لا توجد نتائج منشورة بعد.')}</p>`;
-  return '';
-}
-
 export async function document_(root, id) {
   root.innerHTML = `<div class="screen">${topbar(tt('Document', 'الوثيقة'))}${skeleton(1, 420)}</div>`;
   const { doc, content: c, qr, url } = await api(`/app/documents/view/${id}`);
-  const [ten, tar] = DOCS[doc.type];
   root.innerHTML = `<div class="screen">
-    ${topbar(tt(ten, tar))}
-    <article class="doc">
-      <header><img src="${esc(logo())}" alt=""><div><b>${esc(tt(c.school.name_en, c.school.name_ar))}</b><small>${esc(tt(c.school.address_en, c.school.address_ar) || '')}</small></div></header>
-      <h2>${tt(ten, tar)}</h2>
-      <p class="doc-body">${esc(certificateText(doc.type, c))}</p>
-      ${certificateTable(doc.type, c)}
-      <div class="doc-sign"><div><small>${tt('School director', 'مديرة المدرسة')}</small><b>${esc(tt(c.school.director_en, c.school.director_ar))}</b></div><div><small>${tt('Issued on', 'تاريخ الإصدار')}</small><b dir="ltr">${esc(c.issued_on)}</b></div></div>
-      <footer><div class="qr" role="img" aria-label="${tt('QR code to verify this document', 'رمز QR للتحقق من الوثيقة')}">${qr}</div>
-        <div><b style="color:var(--ok)">${tt('Verified document', 'وثيقة موثّقة')}</b><small>${tt('Scan the code to check it is genuine', 'امسح الرمز للتحقق من صحة الوثيقة')}</small><small dir="ltr">${esc(doc.ref)} · ${esc(doc.verify_code)}</small></div></footer>
-    </article>
+    ${topbar((docTitle({ ...doc, title: c.title }, tt)))}
+    ${certificate(doc, c, { tt, base: API_BASE, logo: logo(), qr })}
     <div class="btn-row no-print" style="margin-top:16px">${canPrint ? `<button class="btn navy-btn" data-print>${ic('print')}${tt('Save as PDF', 'حفظ PDF')}</button>` : ''}<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">${ic('checkCircle')}${tt('Check', 'تحقق')}</a></div>
   </div>`;
   root.querySelector('[data-print]')?.addEventListener('click', printPage);
@@ -100,7 +72,7 @@ export async function document_(root, id) {
 export async function approvals(root) {
   root.innerHTML = `<div class="screen">${topbar(tt('Approvals', 'بانتظار الاعتماد'))}${skeleton(4, 70)}</div>`;
   const [rows, bus] = await Promise.all([api('/documents').catch(() => []), api('/transport/requests').catch(() => [])]);
-  const pending = rows.filter(r => r.status === 'pending'), done = rows.filter(r => r.status !== 'pending').slice(0, 10);
+  const pending = rows.filter(r => r.can_approve), prepare = rows.filter(r => r.can_issue), done = rows.filter(r => !r.can_approve && !r.can_issue).slice(0, 10);
   const busPending = bus.filter(r => r.status === 'pending');
   const PLAN = { monthly: ['Monthly', 'شهري'], term: ['Per term', 'فصلي'], yearly: ['Yearly', 'سنوي'] };
   const who = r => esc(tt(`${r.first_name} ${r.last_name}`, r.name_ar || r.first_name));
@@ -110,10 +82,11 @@ export async function approvals(root) {
       <div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-bus-no="${r.id}" style="min-height:44px">${tt('Decline', 'رفض')}</button><button class="btn" data-bus-ok="${r.id}" style="min-height:44px">${ic('check')}${tt('Approve', 'اعتماد')}</button></div></div>`).join('')}</div>` : ''}
     ${pending.length || !busPending.length ? `<h2 class="section-title">${tt('Documents', 'الوثائق')}</h2>` : ''}
     <div class="list">${pending.map(r => `<div class="card" style="margin:0" data-row="${r.id}">
-      <div class="row"><span class="ico sm">${ic('doc')}</span><div class="grow"><b>${tt(DOCS[r.type][0], DOCS[r.type][1])} · ${who(r)}</b><small class="muted">${esc(tt(r.label_en, r.label_ar))} · ${esc(r.ref)} · ${date(r.requested_at, { day: 'numeric', month: 'short' })}</small>${r.purpose ? `<br><small>${esc(r.purpose)}</small>` : ''}</div></div>
+      <div class="row"><span class="ico sm">${ic('doc')}</span><div class="grow"><b>${esc(docTitle(r, tt))} · ${who(r)}</b><small class="muted">${esc(tt(r.label_en, r.label_ar))} · ${esc(r.ref)} · ${date(r.requested_at, { day: 'numeric', month: 'short' })}</small>${r.purpose ? `<br><small>${esc(r.purpose)}</small>` : ''}</div></div>
       <div class="btn-row" style="margin-top:12px"><button class="btn ghost" data-reject="${r.id}" style="min-height:44px">${tt('Decline', 'رفض')}</button><button class="btn" data-approve="${r.id}" style="min-height:44px">${ic('check')}${tt('Approve', 'اعتماد')}</button></div></div>`).join('')
-      || (busPending.length ? '' : emptyState('checkCircle', tt('Nothing waiting. All caught up.', 'لا شيء بانتظار الاعتماد.')))}</div>
-    ${done.length ? `<h2 class="section-title">${tt('Recently handled', 'تمت معالجتها مؤخراً')}</h2><div class="list">${done.map(r => { const [k, en, ar] = STATUS[r.status]; return `<div class="item"><div class="grow"><b>${tt(DOCS[r.type][0], DOCS[r.type][1])} · ${who(r)}</b><small>${esc(r.ref)}</small></div><span class="pill ${k}">${tt(en, ar)}</span></div>`; }).join('')}</div>` : ''}
+      || (busPending.length || prepare.length ? '' : emptyState('checkCircle', tt('Nothing waiting. All caught up.', 'لا شيء بانتظار الاعتماد.')))}</div>
+    ${prepare.length ? `<h2 class="section-title">${tt('Approved, waiting to be prepared', 'وافقت الإدارة عليها، بانتظار التجهيز')}</h2><div class="list">${prepare.map(r => `<a class="item" href="${esc(API_BASE)}/portal/#/documents?prepare=${r.id}" target="_blank" rel="noopener"><span class="ico sm">${ic('doc')}</span><div class="grow"><b>${esc(docTitle(r, tt))} · ${who(r)}</b><small>${tt('Open in the full system to stamp and send', 'افتحها في النظام الكامل للختم والإرسال')}</small></div>${ic('chevron')}</a>`).join('')}</div>` : ''}
+    ${done.length ? `<h2 class="section-title">${tt('Recently handled', 'تمت معالجتها مؤخراً')}</h2><div class="list">${done.map(r => { const [k, en, ar] = STATUS[r.status]; return `<div class="item"><div class="grow"><b>${esc(docTitle(r, tt))} · ${who(r)}</b><small>${esc(r.ref)}</small></div><span class="pill ${k}">${tt(en, ar)}</span></div>`; }).join('')}</div>` : ''}
   </div>`;
   root.querySelectorAll('[data-bus-ok]').forEach(b => b.addEventListener('click', async () => {
     b.disabled = true;
@@ -125,7 +98,7 @@ export async function approvals(root) {
   }));
   root.querySelectorAll('[data-approve]').forEach(b => b.addEventListener('click', async () => {
     b.disabled = true;
-    try { await api(`/documents/${b.dataset.approve}/approve`, { method: 'POST' }); toast(tt('Approved', 'تم الاعتماد'), tt('The family has been notified.', 'تم إشعار العائلة.')); approvals(root); }
+    try { await api(`/documents/${b.dataset.approve}/approve`, { method: 'POST' }); toast(tt('Approved', 'تمت الموافقة'), tt('The department was told to prepare it.', 'وصلت إلى القسم المختص لتجهيزها.')); approvals(root); }
     catch (err) { toast(errorText(err), '', 'x'); b.disabled = false; }
   }));
   root.querySelectorAll('[data-reject]').forEach(b => b.addEventListener('click', () => {

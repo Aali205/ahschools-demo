@@ -1,11 +1,11 @@
 // Everyone who is not a teacher or family. Each home screen is built from the person's own
 // permissions, so it holds what they can act on from a phone; the full tools are in the portal.
-import { sep, shortMoney, api, tt, pick, esc, ic, num, pct, money, date, time, first, topbar, avatar, skeleton, emptyState, toast, sheet, errorText, API_BASE } from './core.js';
+import { sep, shortMoney, api, tt, pick, esc, ic, num, pct, money, date, time, first, topbar, avatar, skeleton, emptyState, toast, sheet, errorText, showPosters, API_BASE } from './core.js';
 import * as B from './bus.js';
 import { roleName } from './app.js';
 
 const STAGES = { kg: ['Nursery and KG', 'الحضانة والروضة'], primary: ['Primary', 'الابتدائي'], middle: ['Middle', 'الإعدادي'], secondary: ['Secondary', 'الثانوي'] };
-const GOLD = ['#f8e3ab', '#f3cf78', '#ecb843', '#e3a624'];
+const GOLD = [1, 2, 3, 4].map(i => `var(--step-${i})`);
 const who = r => esc(tt(`${r.first_name} ${r.last_name}`, r.name_ar || `${r.first_name} ${r.last_name}`));
 const link = (href, icon, title, sub = '', n = 0) => `<a class="item" href="${href}"><span class="ico sm">${ic(icon)}</span><div class="grow"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div>${n ? `<span class="pill warn">${n}</span>` : ''}${ic('chevron')}</a>`;
 const hello = d => `<div class="hello">${avatar(d.user.name)}<div class="grow"><h1>${tt('Hello', 'أهلاً')} ${esc(first(d.user.name.replace(/^(Dr\.?|د\.)\s*/, '')))}</h1><div class="sub">${roleName(d.user.role)}</div></div>
@@ -16,36 +16,38 @@ const facts = l => `<div class="stats">${l.map(([n, t]) => `<div class="stat"><b
 export async function officeHome(root, me) {
   if (me.role === 'supervisor') return B.supervisorHome(root, me);
   root.innerHTML = `<div class="screen">${skeleton(1, 60)}${skeleton(4, 64)}</div>`;
-  const d = await api('/app/home'), has = p => d.perms.includes(p);
+  const d = await api('/app/home'), has = p => d.perms.includes(p), on = m => d.modules?.[m] !== false;
   if (me.role === 'owner') return ownerHome(root, d);
   const o = await api('/overview').catch(() => ({ kpis: {} })), k = o.kpis || {}, f = o.fees;
   const items = [
-    has('clinic.edit') && link('#/clinic', 'sparkle', tt('Record a clinic visit', 'تسجيل زيارة عيادة'), tt('The family is told at once', 'يصل الخبر إلى الأهل فوراً')),
-    has('pickup.scan') && link('#/gate', 'key', tt('Gate', 'البوابة'), tt('Scan a pickup code', 'امسح رمز الاستلام')),
-    has('transport.view') && link('#/buses', 'bus', tt('Buses now', 'الباصات الآن'), tt('Trips, riders and phone numbers', 'الرحلات والركاب وأرقام المشرفين')),
-    (has('documents.approve') || has('transport.approve')) && link('#/approvals', 'doc', tt('Requests to approve', 'طلبات بانتظار الاعتماد'), tt('Documents and bus registrations', 'الوثائق والتسجيل في الباص'), d.pendingDocuments),
+    has('clinic.edit') && on('clinic') && link('#/clinic', 'sparkle', tt('Record a clinic visit', 'تسجيل زيارة عيادة'), tt('The family is told at once', 'يصل الخبر إلى الأهل فوراً')),
+    has('pickup.scan') && on('pickup') && link('#/gate', 'key', tt('Gate', 'البوابة'), tt('Scan a pickup code', 'امسح رمز الاستلام')),
+    has('transport.view') && on('bus') && link('#/buses', 'bus', tt('Buses now', 'الباصات الآن'), tt('Trips, riders and phone numbers', 'الرحلات والركاب وأرقام المشرفين')),
+    (has('documents.approve') || has('documents.issue') || has('documents.issue_fees') || has('transport.approve')) && link('#/approvals', 'doc', tt('Requests to approve', 'طلبات بانتظار الاعتماد'), tt('Documents and bus registrations', 'الوثائق والتسجيل في الباص'), d.pendingDocuments),
   ].filter(Boolean).join('');
   const nums = [f && [shortMoney(f.today), tt('received today', 'قُبض اليوم')], f && [shortMoney(f.overdue), tt('overdue', 'متأخر')], f && [num(k.pendingPayments ?? 0), tt('transfers to check', 'حوالات للتحقق')],
     !f && k.students != null && o.perGrade && [num(k.students), tt('students', 'طالب')], !f && k.attendance30 != null && [pct(k.attendance30), tt('attendance', 'الحضور')], !f && k.newApplications != null && [num(k.newApplications), tt('new applications', 'طلبات تسجيل')],
     !f && o.drafts && [num(o.drafts.length), tt('marks to approve', 'علامات للاعتماد')]].filter(Boolean).slice(0, 4);
-  root.innerHTML = `<div class="screen">${hello(d)}
+  root.innerHTML = `<div class="screen">${hello(d)}<div data-posters></div>
     ${nums.length ? facts(nums) : ''}
     <div class="list" style="margin-top:12px">${items}${portal()}</div>
     ${d.upcoming?.length ? `<h2 class="section-title">${tt('Coming up', 'قريباً في المدرسة')}</h2><div class="list">${d.upcoming.map(e => `<div class="item"><span class="ico sm">${ic('calendar')}</span><div class="grow"><b>${esc(pick(e, 'title'))}</b><small>${date(e.start_date)}</small></div></div>`).join('')}</div>` : ''}</div>`;
+  showPosters(root);
 }
 
 /* ================================================================ OWNER */
 async function ownerHome(root, d) {
   const o = await api('/owner/office'), m = o.money, p = m.billed ? Math.round((m.collected / m.billed) * 100) : 0;
-  root.innerHTML = `<div class="screen">${hello(d)}
+  root.innerHTML = `<div class="screen">${hello(d)}<div data-posters></div>
     <section class="owner"><div class="owner__top"><small>${tt('Collected this year', 'المحصّل هذا العام')}</small><b>${money(m.collected)}</b><div class="bar"><i style="width:${p}%"></i></div><small>${tt(`${p}% of ${money(m.billed)}`, `${p}% من ${money(m.billed)}`)}</small></div>
       <div class="owner__steps">${o.stages.map((s, i) => `<div style="--i:${i};--g:${GOLD[i]}"><b>${s.students}</b><span>${tt(...STAGES[s.stage])}</span></div>`).join('')}</div></section>
-    <a class="banner" href="#/decisions" style="margin-top:12px;background:var(--gold);color:var(--navy)"><span class="ico" style="background:var(--navy);color:var(--gold)">${ic('checkCircle')}</span><div class="grow"><b>${d.pendingApprovals ? tt(`${d.pendingApprovals} decisions waiting`, `${d.pendingApprovals} قرارات بانتظارك`) : tt('No decisions waiting', 'لا قرارات بانتظارك')}</b><span style="color:var(--navy)">${tt('Discounts, reversals and deletions', 'حسومات وعكس إيصالات وحذف ملفات')}</span></div>${ic('chevron')}</a>
+    <a class="banner" href="#/decisions" style="margin-top:12px;background:var(--gold);color:var(--on-gold)"><span class="ico" style="background:var(--navy);color:var(--gold-lit)">${ic('checkCircle')}</span><div class="grow"><b>${d.pendingApprovals ? tt(`${d.pendingApprovals} decisions waiting`, `${d.pendingApprovals} قرارات بانتظارك`) : tt('No decisions waiting', 'لا قرارات بانتظارك')}</b><span style="color:var(--navy)">${tt('Discounts, reversals and deletions', 'حسومات وعكس إيصالات وحذف ملفات')}</span></div>${ic('chevron')}</a>
     <div class="list" style="margin-top:12px">
       ${link('#/approvals', 'doc', tt('Documents and bus requests', 'الوثائق وطلبات الباص'), '', d.pendingDocuments)}
-      ${link('#/buses', 'bus', tt('Buses now', 'الباصات الآن'))}
+      ${d.modules?.bus === false ? '' : link('#/buses', 'bus', tt('Buses now', 'الباصات الآن'))}
       <button class="item" data-lock style="width:100%;text-align:start"><span class="ico sm" style="${o.lock?.on ? 'background:var(--bad-bg);color:var(--bad)' : ''}">${ic('lock')}</span><div class="grow"><b>${o.lock?.on ? tt('The system is locked: open it', 'النظام مقفل: افتحه') : tt('Lock the system', 'قفل النظام')}</b><small>${tt('For emergencies. The gate and buses keep working.', 'للطوارئ. البوابة والباصات تبقى تعمل.')}</small></div></button>
       ${portal()}</div></div>`;
+  showPosters(root);
   root.querySelector('[data-lock]').addEventListener('click', () => {
     const on = !o.lock?.on;
     const s = sheet(`<h2>${on ? tt('Lock the system for everyone?', 'قفل النظام على الجميع؟') : tt('Open the system?', 'فتح النظام للجميع؟')}</h2>${on ? `<label class="field" style="margin-top:12px"><input data-reason maxlength="200" placeholder="${tt('Reason (people will see it)', 'السبب (يراه المستخدمون)')}" aria-label="${tt('Reason', 'السبب')}"></label>` : ''}<button class="btn ${on ? 'danger' : ''}" data-go style="margin-top:12px">${on ? tt('Lock now', 'قفل الآن') : tt('Open', 'فتح')}</button><button class="btn ghost" data-close style="margin-top:10px">${tt('Cancel', 'إلغاء')}</button>`);

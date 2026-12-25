@@ -22,7 +22,7 @@ export async function pay(root, sid, params) {
       ${inv ? `<div class="card navy">
         <div class="muted small">${esc(inv.title)}</div>
         <div class="big-num num" style="margin:6px 0">${money(inv.remaining)}</div>
-        <div style="color:var(--gold)">${tt('Student', 'الطالب')}: ${esc(kid ? tt(`${kid.first_name} ${kid.last_name}`, kid.name_ar || kid.first_name) : '')}${kid ? ' · ' + esc(tt(kid.label_en, kid.label_ar)) : ''}</div></div>
+        <div style="color:var(--gold-lit)">${tt('Student', 'الطالب')}: ${esc(kid ? tt(`${kid.first_name} ${kid.last_name}`, kid.name_ar || kid.first_name) : '')}${kid ? ' · ' + esc(tt(kid.label_en, kid.label_ar)) : ''}</div></div>
       ${d.invoices.length > 1 ? `<div class="chips" style="margin-top:12px" role="group">${d.invoices.map(i => `<button data-inv="${i.id}" aria-pressed="${i.id === inv.id}">${esc(i.title)}</button>`).join('')}</div>` : ''}
       ${pendingFor(inv.id) ? `<div class="card" style="margin-top:12px;background:var(--warn-bg)"><b>${tt('A payment for this instalment is waiting for the accountant.', 'هناك دفعة لهذا القسط بانتظار تأكيد المحاسبة.')}</b></div>` : `
       <label class="label" style="margin-top:14px">${tt('Choose how to pay', 'اختر طريقة الدفع')}</label>

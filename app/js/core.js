@@ -1,4 +1,6 @@
 // App core: server connection, session token, language, formatting, icons and small UI pieces.
+import { applyBrand } from './brand.js';
+import { postersHtml, bindPosters } from './posters.js';
 
 /* ------------------------------------------------------------ server */
 // In a browser at /app the API is on the same server. The packaged app has no server next to its
@@ -24,7 +26,7 @@ export async function chooseSchool(text) {
   if (d.app !== 'AHSCHOOLS') throw new ApiError(0, 'not_found');
   API_BASE = url.origin; store.set('ahs-server', API_BASE);
 }
-export function forgetSchool() { store.set('ahs-server', null); store.set('ahs-school', null); token.set(null); for (const k of Object.keys(school)) delete school[k]; API_BASE = ''; }
+export function forgetSchool() { applyBrand(null, 'app'); store.set('ahs-server', null); store.set('ahs-school', null); token.set(null); for (const k of Object.keys(school)) delete school[k]; API_BASE = ''; }
 // Prints or saves as PDF. Android's app window has no print of its own, so the app adds one.
 export const canPrint = platform !== 'ios';
 export const printPage = () => (platform === 'android' ? window.Capacitor.Plugins.Print.print({ name: document.title }) : print());
@@ -59,8 +61,9 @@ export async function upload(file, path = '/api/upload') {
 
 // The school's own name, seal and phone come from its settings, and are remembered for the next start.
 export const school = JSON.parse(store.get('ahs-school') || '{}');
+applyBrand(school.brand, 'app'); // the last known colours at once, before the server answers
 export async function loadSchool() {
-  try { const d = await api('/public/school'); Object.assign(school, { name_en: d.school?.name_en, name_ar: d.school?.name_ar, logo: d.school?.logo, phone: d.contact?.phones?.[0] || '' }); store.set('ahs-school', JSON.stringify(school)); } catch { /* offline: use what is remembered */ }
+  try { const d = await api('/public/school'); Object.assign(school, { name_en: d.school?.name_en, name_ar: d.school?.name_ar, logo: d.school?.logo, phone: d.contact?.phones?.[0] || '', brand: d.brand || null }); applyBrand(school.brand, 'app'); store.set('ahs-school', JSON.stringify(school)); } catch { /* offline: use what is remembered */ }
   document.title = tt(school.name_en, school.name_ar) || 'AHSCHOOLS';
 }
 export const logo = () => (school.logo ? API_BASE + school.logo : 'assets/mark.svg');
@@ -192,6 +195,12 @@ export const errorText = e => e?.code === 'demo'
   : e?.code === 'subscription_ended' || e?.status === 402 ? tt('The school subscription has ended: reading only.', 'انتهى اشتراك المدرسة: القراءة فقط متاحة.')
   : e?.status === 403 ? tt('You do not have access to this.', 'لا تملك صلاحية الوصول إلى هذا.')
   : tt('Something went wrong. Please try again.', 'حدث خطأ ما. يرجى المحاولة مجدداً.');
+
+// The strip of small screens under the greeting. The home page never waits for it or fails with it.
+export async function showPosters(root) {
+  const at = root.querySelector('[data-posters]'); if (!at) return;
+  try { at.innerHTML = postersHtml(await api('/posters'), { tt, base: API_BASE, fmt: d => date(d, { weekday: 'long', day: 'numeric', month: 'long' }) }); bindPosters(at); } catch { /* an older server has none */ }
+}
 
 // The comma of the language on screen.
 export const sep = () => (lang() === 'ar' ? '، ' : ', ');

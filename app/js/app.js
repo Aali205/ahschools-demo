@@ -96,7 +96,7 @@ async function login(error = '') {
   };
   draw();
 }
-const ROLE_NAMES = { owner: ['Owner', 'المالك'], admin: ['Admin', 'الأدمن'], director: ['Director', 'مدير المدرسة'], head: ['Section manager', 'مدير قسم'], registrar: ['Registrar', 'أمين السر'], accountant: ['Accountant', 'المحاسب'], teacher: ['Teacher', 'المعلم'], counselor: ['Counsellor', 'المرشد'], nurse: ['Nurse', 'الممرّض'], transport: ['Transport', 'المواصلات'], supervisor: ['Bus supervisor', 'مشرف الباص'], canteen: ['Canteen', 'المقصف'], gate: ['Gate', 'البوابة'], parent: ['Parent', 'ولي الأمر'], student: ['Student', 'الطالب'] };
+const ROLE_NAMES = { owner: ['Owner', 'المالك'], admin: ['Admin', 'الأدمن'], director: ['Director', 'مدير المدرسة'], deputy: ['Deputy director', 'وكيل المدرسة'], head: ['Section manager', 'مدير قسم'], proctor: ['Discipline supervisor', 'الموجّه'], reception: ['Reception', 'الاستقبال'], hr: ['Staff affairs', 'شؤون الموظفين'], registrar: ['Registrar', 'أمين السر'], accountant: ['Accountant', 'المحاسب'], teacher: ['Teacher', 'المعلم'], counselor: ['Counsellor', 'المرشد'], nurse: ['Nurse', 'الممرّض'], transport: ['Transport', 'المواصلات'], supervisor: ['Bus supervisor', 'مشرف الباص'], canteen: ['Canteen', 'المقصف'], gate: ['Gate', 'البوابة'], parent: ['Parent', 'ولي الأمر'], student: ['Student', 'الطالب'] };
 export const roleName = r => tt(...(ROLE_NAMES[r] || [r, r]));
 function sessionStorageGet(k) { try { return sessionStorage.getItem('ahs-' + k); } catch { return null; } }
 function sessionStorageSet(k, v) { try { sessionStorage.setItem('ahs-' + k, v); } catch {} }
@@ -145,7 +145,7 @@ async function signOut(path) {
 const ROUTES = {
   family: {
     home: F.home, finance: F.finance, receipt: F.receipt, marks: F.marks, homework: F.homework, attendance: F.attendance,
-    timetable: F.timetable, announcements: F.announcements, notifications: F.notifications, account,
+    timetable: F.timetable, announcements: F.announcements, behaviour: F.behaviour, notifications: F.notifications, account,
     documents: D.documents, document: D.document_, transport, track: B.track, kg: K.kgDay, teachers: C.teachers, chat: C.conversation, messages: C.inbox, pay, canteen: X.canteen, pickup: X.pickup,
   },
   teacher: {
